@@ -5,6 +5,7 @@ import { LimitsPage } from './pages/LimitsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { OrderPage } from './pages/OrderPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { OverviewPage } from './pages/OverviewPage';
 import { RequestFormPage } from './pages/RequestFormPage';
 import { RequestPage } from './pages/RequestPage';
 import { RequestsPage } from './pages/RequestsPage';
@@ -15,6 +16,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
+          <Route index element={<OverviewPage />} />
           <Route path="requests" element={<RequestsPage />} />
           <Route path="requests/new" element={<RequestFormPage />} />
           <Route path="requests/:id" element={<RequestPage />} />
