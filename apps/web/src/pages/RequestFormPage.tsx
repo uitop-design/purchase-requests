@@ -66,12 +66,15 @@ function RequestForm({ request }: { request?: RequestDetail }) {
       ) ?? [newLine()],
   );
   const [problem, setProblem] = useState<string | null>(null);
+  // Saving and submitting are two calls: a retry after a failed submit must reuse the draft.
+  const [savedId, setSavedId] = useState(request?.id);
 
   const save = useWrite(
     async ({ input, submit }: { input: SaveRequestInput; submit: boolean }) => {
-      const saved = request
-        ? await api.updateRequest(request.id, input)
+      const saved = savedId
+        ? await api.updateRequest(savedId, input)
         : await api.createRequest(input);
+      setSavedId(saved.id);
       return submit ? api.submitRequest(saved.id) : saved;
     },
     (saved) => navigate(`/requests/${saved.id}`),
