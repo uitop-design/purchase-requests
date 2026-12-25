@@ -1,0 +1,32 @@
+{
+  "name": "purchase-requests",
+  "version": "1.0.0",
+  "description": "Internal purchase requests with approval routes, quarterly department limits, suppliers and goods receipts",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @purchase-requests/shared && npm run db:generate -w @purchase-requests/api",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @purchase-requests/api\" \"npm run dev -w @purchase-requests/web\"",
+    "build": "npm run build -w @purchase-requests/shared && npm run build -w @purchase-requests/api && npm run build -w @purchase-requests/web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:migrate": "npm run db:migrate -w @purchase-requests/api",
+    "db:deploy": "npm run db:deploy -w @purchase-requests/api",
+    "db:seed": "npm run db:seed -w @purchase-requests/api",
+    "db:reset": "npm run db:reset -w @purchase-requests/api"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "concurrently": "^9.2.0",
+    "typescript": "~5.9.2"
+  }
+}
