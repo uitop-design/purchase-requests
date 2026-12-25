@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// All amounts are integers in cents.
+
+enum UserRole {
+  EMPLOYEE
+  BUYER
+  FINANCE
+  DIRECTOR
+}
+
+enum RequestStatus {
+  DRAFT
+  PENDING
+  RETURNED
+  APPROVED
+  REJECTED
+  CANCELLED
+  ORDERED
+  RECEIVED
+  CLOSED
+}
+
+enum ApprovalStage {
+  MANAGER
+  FINANCE
+  DIRECTOR
+}
+
+enum StepStatus {
+  WAITING
+  APPROVED
+  REJECTED
+  RETURNED
+  /// Never reached: an earlier step stopped the round, or the request was withdrawn.
+  SKIPPED
+}
+
+enum EventType {
+  CREATED
+  EDITED
+  SUBMITTED
+  STEP_APPROVED
+  APPROVED
+  REJECTED
+  RETURNED
+  CANCELLED
+  COMMENT
+  ORDERED
+  GOODS_RECEIVED
+  ORDER_CLOSED
+}
+
+model Department {
+  id        String            @id @default(cuid())
+  name      String            @unique
+  managerId String?
+  manager   User?             @relation("DepartmentManager", fields: [managerId], references: [id])
+  members   User[]            @relation("DepartmentMembers")
+  limits    DepartmentLimit[]
+  requests  PurchaseRequest[]
+}
+
+model User {
+  id           String            @id @default(cuid())
+  name         String
+  email        String            @unique
+  title        String
+  role         UserRole          @default(EMPLOYEE)
+  departmentId String
+  department   Department        @relation("DepartmentMembers", fields: [departmentId], references: [id])
+  manages      Department[]      @relation("DepartmentManager")
+  requests     PurchaseRequest[]
+  decisions    ApprovalStep[]
+  events       RequestEvent[]
+  orders       PurchaseOrder[]
+  receipts     Receipt[]
+}
+
+model DepartmentLimit {
+  id           String     @id @default(cuid())
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  /// 2026-Q4
+  quarter      String
+  amount       Int
+
+  @@unique([departmentId, quarter])
+}
+
+model Supplier {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  category    String
+  contactName String            @default("")
+  email       String            @default("")
+  paymentDays Int               @default(30)
+  active      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  requests    PurchaseRequest[]
+}
+
+model PurchaseRequest {
+  id            String         @id @default(cuid())
+  number        String         @unique
+  title         String
+  justification String
+  status        RequestStatus  @default(DRAFT)
+  requesterId   String
+  requester     User           @relation(fields: [requesterId], references: [id])
+  departmentId  String
+  department    Department     @relation(fields: [departmentId], references: [id])
+  supplierId    String
+  supplier      Supplier       @relation(fields: [supplierId], references: [id])
+  neededBy      DateTime       @db.Date
+  /// Sum of the items, kept here for sorting and limit checks.
+  total         Int
+  /// Quarter whose limit the request counts against, set on submission.
+  quarter       String?
+  overLimit     Boolean        @default(false)
+  /// Grows with every submission; steps of older rounds stay as history.
+  round         Int            @default(0)
+  createdAt     DateTime       @default(now())
+  submittedAt   DateTime?
+  approvedAt    DateTime?
+  items         RequestItem[]
+  steps         ApprovalStep[]
+  events        RequestEvent[]
+  order         PurchaseOrder?
+
+  @@index([status, createdAt])
+  @@index([departmentId, quarter])
+  @@index([requesterId])
+  @@index([supplierId])
+}
+
+model RequestItem {
+  id           String          @id @default(cuid())
+  requestId    String
+  request      PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  position     Int
+  description  String
+  unit         String
+  quantity     Int
+  unitPrice    Int
+  receiptLines ReceiptLine[]
+
+  @@index([requestId, position])
+}
+
+model ApprovalStep {
+  id          String          @id @default(cuid())
+  requestId   String
+  request     PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  round       Int
+  position    Int
+  stage       ApprovalStage
+  status      StepStatus      @default(WAITING)
+  decidedBy   User?           @relation(fields: [decidedById], references: [id])
+  decidedById String?
+  decidedAt   DateTime?
+  comment     String          @default("")
+
+  @@unique([requestId, round, position])
+  @@index([decidedById, decidedAt])
+}
+
+model RequestEvent {
+  id        String          @id @default(cuid())
+  requestId String
+  request   PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User            @relation(fields: [actorId], references: [id])
+  type      EventType
+  detail    String          @default("")
+  createdAt DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+model PurchaseOrder {
+  id           String          @id @default(cuid())
+  number       String          @unique
+  requestId    String          @unique
+  request      PurchaseRequest @relation(fields: [requestId], references: [id])
+  createdById  String
+  createdBy    User            @relation(fields: [createdById], references: [id])
+  createdAt    DateTime        @default(now())
+  expectedDate DateTime        @db.Date
+  /// Set when the rest of the delivery is written off.
+  closedAt     DateTime?
+  receipts     Receipt[]
+
+  @@index([createdAt])
+}
+
+model Receipt {
+  id           String        @id @default(cuid())
+  orderId      String
+  order        PurchaseOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  receivedById String
+  receivedBy   User          @relation(fields: [receivedById], references: [id])
+  receivedAt   DateTime      @default(now())
+  note         String        @default("")
+  lines        ReceiptLine[]
+
+  @@index([orderId, receivedAt])
+  @@index([receivedAt])
+}
+
+model ReceiptLine {
+  id        String      @id @default(cuid())
+  receiptId String
+  receipt   Receipt     @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      RequestItem @relation(fields: [itemId], references: [id])
+  quantity  Int
+
+  @@unique([receiptId, itemId])
+  @@index([itemId])
+}
+
+/// Last used number per document type and year, e.g. "PR-2026".
+model Counter {
+  key   String @id
+  value Int
+}
