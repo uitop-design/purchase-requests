@@ -1,0 +1,19 @@
+{
+  "name": "@purchase-requests/shared",
+  "version": "1.0.0",
+  "description": "Approval routing, limit and order rules, money and quarter helpers and Zod schemas shared by the API and the web app",
+  "private": true,
+  "license": "UNLICENSED",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.1.0"
+  }
+}
