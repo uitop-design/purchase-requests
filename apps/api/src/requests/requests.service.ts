@@ -8,7 +8,7 @@ import {
   requestTotal,
   type SaveRequestInput,
 } from '@purchase-requests/shared';
-import { currentQuarter, now, toDbDate, todayIso } from '../common/clock';
+import { currentQuarter, fromDbDate, now, toDbDate, todayIso } from '../common/clock';
 import type { Actor } from '../common/current-user';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { nextNumber } from '../common/numbering';
@@ -143,6 +143,8 @@ export class RequestsService {
     await this.prisma.$transaction(async (tx) => {
       const request = await this.lock(tx, id);
       this.assertOwnEditable(request, actor);
+      // A draft can lie around long enough for its date to pass.
+      this.assertNeededBy(fromDbDate(request.neededBy));
       const supplier = await tx.supplier.findUniqueOrThrow({ where: { id: request.supplierId } });
       if (!supplier.active) {
         throw badRequest('supplier_inactive', `${supplier.name} is no longer an active supplier`);
@@ -221,9 +223,7 @@ export class RequestsService {
   }
 
   private fields(input: SaveRequestInput) {
-    if (input.neededBy < todayIso()) {
-      throw badRequest('needed_by_past', 'The needed-by date is in the past');
-    }
+    this.assertNeededBy(input.neededBy);
     return {
       title: input.title,
       justification: input.justification,
@@ -235,6 +235,12 @@ export class RequestsService {
 
   private itemRows(input: SaveRequestInput) {
     return input.items.map((item, position) => ({ ...item, position }));
+  }
+
+  private assertNeededBy(date: string): void {
+    if (date < todayIso()) {
+      throw badRequest('needed_by_past', 'The needed-by date is in the past');
+    }
   }
 
   private assertOwnEditable(

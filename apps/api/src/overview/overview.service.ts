@@ -65,7 +65,8 @@ export class OverviewService {
         },
       }),
       this.prisma.requestEvent.findMany({
-        where: { type: { notIn: ['CREATED', 'EDITED'] } },
+        // Drafts are private, so notes on them stay out of the shared feed.
+        where: { type: { notIn: ['CREATED', 'EDITED'] }, request: { status: { not: 'DRAFT' } } },
         include: {
           actor: { select: { name: true } },
           request: { select: { id: true, number: true, title: true } },
